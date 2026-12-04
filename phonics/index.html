@@ -303,9 +303,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-o
 
 <script>
 {
-/* ===== 설정 =====
-   SHEET_URL: 구글 시트 저장용 Apps Script 웹 앱 주소 (안내서 참고). 비워 두면 저장하지 않아요. */
-const SHEET_URL='';
+/* ===== 설정: 결과를 받을 구글 설문지 ===== */
+const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLSfLCHGCpyMjeJdTdIhUuq0FRKsaWV4dYQxSq3_y3VoM4_w93Q/formResponse';
+const FORM_ENTRY={name:'entry.1165886491',score:'entry.155159854',level:'entry.2113314181',parts:'entry.1972713034',time:'entry.501678801',link:'entry.1479280603'};
 const PARTS=[
  {n:'첫소리',c:'#ff7eb6',d:'단어의 첫 자음',ex:'bag · monkey'},
  {n:'단모음',c:'#3d8bff',d:'짧은 모음 구별',ex:'pin · pen'},
@@ -495,7 +495,15 @@ function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
   c.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:${PARTS[i%6].c};animation-delay:${(Math.random()*.8).toFixed(2)}s;animation-duration:${(2+Math.random()*1.5).toFixed(2)}s"></i>`).join('');
   document.body.appendChild(c);setTimeout(()=>c.remove(),4200)}
 async function saveResult(r){lastSavedAt=r.at;
-  if(SHEET_URL){try{await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...r,date:new Date(r.at).toLocaleString('ko-KR'),link:BASE+'#'+location.hash.slice(1)})});markSent('auto');$('saveNote').textContent='결과가 선생님께 전달됐어요.'}catch(e){}if(!db)return}
+  if(FORM_URL){try{const f=new URLSearchParams();
+    f.append(FORM_ENTRY.name,r.name);
+    f.append(FORM_ENTRY.score,r.score+' / '+r.total);
+    f.append(FORM_ENTRY.level,r.level+(r.timeout?' (시간 종료)':''));
+    f.append(FORM_ENTRY.parts,PARTS.map((p,i)=>p.n+' '+r.parts[i]+'/'+PMAX[i]).join(' · '));
+    f.append(FORM_ENTRY.time,fmt(r.secs));
+    f.append(FORM_ENTRY.link,$('shareUrl').value);
+    await fetch(FORM_URL,{method:'POST',mode:'no-cors',body:f});
+    markSent('auto');$('saveNote').textContent='결과가 선생님께 전달됐어요.'}catch(e){}if(!db)return}
   const n=$('saveNote');
   if(!db){n.textContent='';return}
   n.textContent='결과를 선생님께 보내는 중…';
