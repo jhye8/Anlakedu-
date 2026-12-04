@@ -221,6 +221,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-o
 .send button{margin-top:8px;border:0;border-radius:999px;background:var(--pink);color:#fff;font:19px Jua,sans-serif;min-height:52px;padding:0 28px;box-shadow:0 4px 0 #e05a96}
 .send.done{background:light-dark(#dff7ea,#173a2a);color:light-dark(#11633f,#7fe0b1);box-shadow:0 5px 0 light-dark(#b5e8cd,#0e2a1d);animation:none}
 .send.done button{display:none}
+.send button:disabled{opacity:.7}
 @keyframes wig{20%{transform:rotate(-2deg)}40%{transform:rotate(2deg)}60%{transform:rotate(-1deg)}80%{transform:rotate(0)}}
 .dlg{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(20,30,60,.45);padding:20px}
 .dlg>div{background:var(--card);border-radius:26px;padding:22px 20px 18px;max-width:360px;width:100%;text-align:center;box-shadow:0 6px 0 var(--line)}
@@ -236,9 +237,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-o
 <main id="result" class="res hide">
   <svg class="m" aria-hidden="true"><use href="#pony"/></svg>
   <div class="send hide" id="sendBox">
-    <b id="sendT">선생님께 성적표를 꼭 보내 주세요!</b>
-    <span id="sendS">버튼을 누르고 학원 카톡이나 문자(051-582-8505)에 붙여 넣으면 끝이에요.</span>
-    <button id="sendBtn">성적표 보내기</button>
+    <b id="sendT">선생님께 결과를 보내 주세요!</b>
+    <span id="sendS">아래 버튼 한 번이면 끝이에요.</span>
+    <button id="sendBtn">선생님께 보내기</button>
   </div>
   <span class="mode hide" id="rMode"></span>
   <div class="stars" id="rStars"></div>
@@ -286,11 +287,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-o
 .toast .x{background:none;color:var(--sub);padding:0 6px}
 </style>
 <div class="toast hide" id="toast" role="status"><svg aria-hidden="true"><use href="#pony"/></svg><div class="tx"><b>띵동! 새 결과가 왔어요</b><span id="toastTxt"></span></div><button id="toastGo">보기</button><button class="x" id="toastX" aria-label="닫기">✕</button></div>
+<div class="dlg hide" id="okDlg" role="dialog" aria-modal="true" aria-labelledby="okT"><div>
+  <svg aria-hidden="true"><use href="#pony"/></svg>
+  <b id="okT">전송 완료!</b>
+  <p>선생님께 결과가 잘 전달됐어요.<br>선생님이 확인하고 연락드릴게요.</p>
+  <button class="y" id="okClose">확인</button>
+</div></div>
 <div class="dlg hide" id="leaveDlg" role="dialog" aria-modal="true" aria-labelledby="leaveT"><div>
   <svg aria-hidden="true"><use href="#pony"/></svg>
   <b id="leaveT">잠깐! 성적표를 아직 안 보냈어요</b>
   <p>지금 나가면 결과가 사라져요. 선생님께 먼저 보내 주세요.</p>
-  <button class="y" id="leaveSend">성적표 보내기</button>
+  <button class="y" id="leaveSend">선생님께 보내기</button>
   <button class="n" id="leaveGo">그냥 나가기</button>
 </div></div>
 <main id="teacher" class="tch hide">
@@ -462,11 +469,11 @@ function decodeR(h){
 
 let sent=true,pendingLeave=null;
 function markSent(how){sent=true;const b=$('sendBox');b.classList.add('done');
-  $('sendT').textContent=how==='auto'?'선생님께 자동으로 전달됐어요!':'복사 완료! 카톡이나 문자에 붙여 넣어 보내 주세요';
-  $('sendS').textContent=how==='auto'?'따로 보내지 않아도 돼요.':'보내 주시면 선생님이 확인하고 연락드릴게요.'}
+  const M={form:['전송 완료! 선생님께 결과가 전달됐어요 ✓','선생님이 확인하고 연락드릴게요.'],auto:['선생님께 자동으로 전달됐어요!','따로 보내지 않아도 돼요.'],copy:['복사 완료! 카톡이나 문자에 붙여 넣어 보내 주세요','보내 주시면 선생님이 확인하고 연락드릴게요.']}[how]||['보냈어요!',''];
+  $('sendT').textContent=M[0];$('sendS').textContent=M[1]}
 function drawReport(d,live){
   sent=!live;const sb=$('sendBox');sb.classList.toggle('hide',!live);sb.classList.remove('done');
-  $('sendT').textContent='선생님께 성적표를 꼭 보내 주세요!';$('sendS').textContent='버튼을 누르고 학원 카톡이나 문자(051-582-8505)에 붙여 넣으면 끝이에요.';
+  $('sendT').textContent='선생님께 결과를 보내 주세요!';$('sendS').textContent='아래 버튼 한 번이면 끝이에요.';$('sendBtn').disabled=false;$('sendBtn').textContent='선생님께 보내기';
   const tot=d.parts.reduce((x,y)=>x+y,0),lv=levelOf(tot);
   $('rWho').textContent=(d.name?d.name+' 학생 · ':'')+'걸린 시간 '+fmt(d.secs)+(d.timeout?' (시간 종료)':'');
   $('rScore').innerHTML=`${tot}<small> / ${Q.length}</small>`;
@@ -494,8 +501,11 @@ function confetti(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)ret
   const c=document.createElement('div');c.className='conf';
   c.innerHTML=Array.from({length:60},(_,i)=>`<i style="left:${Math.random()*100}%;background:${PARTS[i%6].c};animation-delay:${(Math.random()*.8).toFixed(2)}s;animation-duration:${(2+Math.random()*1.5).toFixed(2)}s"></i>`).join('');
   document.body.appendChild(c);setTimeout(()=>c.remove(),4200)}
-async function saveResult(r){lastSavedAt=r.at;
-  if(FORM_URL){try{const f=new URLSearchParams();
+let pendingR=null,sending=false;
+async function sendToTeacher(){
+  if(sent||sending||!pendingR)return;sending=true;const r=pendingR,btn=$('sendBtn');
+  btn.disabled=true;btn.textContent='보내는 중…';
+  try{const f=new URLSearchParams();
     f.append(FORM_ENTRY.name,r.name);
     f.append(FORM_ENTRY.score,r.score+' / '+r.total);
     f.append(FORM_ENTRY.level,r.level+(r.timeout?' (시간 종료)':''));
@@ -503,7 +513,11 @@ async function saveResult(r){lastSavedAt=r.at;
     f.append(FORM_ENTRY.time,fmt(r.secs));
     f.append(FORM_ENTRY.link,$('shareUrl').value);
     await fetch(FORM_URL,{method:'POST',mode:'no-cors',body:f});
-    markSent('auto');$('saveNote').textContent='결과가 선생님께 전달됐어요.'}catch(e){}if(!db)return}
+    markSent('form');$('okDlg').classList.remove('hide');$('okClose').focus();
+  }catch(e){btn.disabled=false;btn.textContent='다시 보내기';$('sendS').textContent='인터넷 연결을 확인하고 다시 눌러 주세요.'}
+  sending=false}
+async function saveResult(r){lastSavedAt=r.at;
+  pendingR=r;if(!db)return;
   const n=$('saveNote');
   if(!db){n.textContent='';return}
   n.textContent='결과를 선생님께 보내는 중…';
@@ -566,7 +580,7 @@ $('teachBtn').onclick=openTeacher;
 $('toastGo').onclick=openTeacher;
 $('toastX').onclick=()=>$('toast').classList.add('hide');
 
-async function copyTxt(t,ok){try{await navigator.clipboard.writeText(t);$('copyNote').textContent=ok;if(!sent)markSent('copy')}
+async function copyTxt(t,ok){try{await navigator.clipboard.writeText(t);$('copyNote').textContent=ok}
   catch(e){const i=$('shareUrl');i.focus();i.select();$('copyNote').textContent='자동 복사가 안 되는 화면이에요. 위 링크를 길게 눌러 복사해 주세요.'}}
 $('copyBtn').onclick=()=>copyTxt($('copyBtn').dataset.txt,'복사했어요. 카톡 대화창에 붙여 넣어 보내 주세요. 링크를 누르면 성적표가 열려요.');
 $('linkBtn').onclick=()=>copyTxt($('shareUrl').value,'링크를 복사했어요.');
@@ -575,8 +589,9 @@ function goIntro(){clearInterval(timer);try{speechSynthesis.cancel()}catch(e){}t
 function tryLeave(fn){if(!sent&&!$('result').classList.contains('hide')){pendingLeave=fn;$('leaveDlg').classList.remove('hide');$('leaveSend').focus();return}fn()}
 $('againBtn').onclick=()=>tryLeave(goIntro);
 $('homeBtn').onclick=()=>tryLeave(goIntro);
-$('sendBtn').onclick=()=>copyTxt($('copyBtn').dataset.txt,'복사했어요. 카톡 대화창에 붙여 넣어 보내 주세요.');
-$('leaveSend').onclick=()=>{$('leaveDlg').classList.add('hide');pendingLeave=null;copyTxt($('copyBtn').dataset.txt,'복사했어요. 카톡 대화창에 붙여 넣어 보내 주세요.');$('sendBox').scrollIntoView({block:'center'})};
+$('sendBtn').onclick=sendToTeacher;
+$('okClose').onclick=()=>$('okDlg').classList.add('hide');
+$('leaveSend').onclick=()=>{$('leaveDlg').classList.add('hide');pendingLeave=null;$('sendBox').scrollIntoView({block:'center'});sendToTeacher()};
 $('leaveGo').onclick=()=>{$('leaveDlg').classList.add('hide');const f=pendingLeave;pendingLeave=null;sent=true;f&&f()};
 window.addEventListener('beforeunload',e=>{if(!sent&&!$('result').classList.contains('hide')){e.preventDefault();e.returnValue=''}});
 }
