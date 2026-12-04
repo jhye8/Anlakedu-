@@ -366,7 +366,7 @@ cap('user').then(u=>{usr=u;if(db)initTeacher()});
 const AUDIO={};
 function audioKey(t){return t.toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'')}
 function playFile(text,onProg){return new Promise((res,rej)=>{
-  const a=AUDIO[text]||(AUDIO[text]=new Audio('audio/'+audioKey(text)+'.mp3'));
+  const a=AUDIO[text]||(AUDIO[text]=new Audio('audio/'+audioKey(text)+'.mp3?v=2'));
   try{a.currentTime=0}catch(e){}
   const tk=setInterval(()=>{if(a.duration)onProg&&onProg(Math.min(1,a.currentTime/a.duration))},60);
   a.onended=()=>{clearInterval(tk);res()};a.onerror=()=>{clearInterval(tk);rej()};
