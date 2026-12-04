@@ -167,7 +167,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-o
 .opt[aria-pressed=true]{border-color:var(--sky);background:light-dark(#e3f0ff,#243a68);color:var(--sky);box-shadow:0 4px 0 var(--sky);animation:pop .25s}
 @keyframes pop{50%{transform:scale(1.06)}}
 .next{width:100%;border:0;border-radius:999px;background:var(--pink);color:#fff;font:21px Jua,sans-serif;min-height:58px;box-shadow:0 5px 0 #e05a96}
-.next:disabled{background:light-dark(#d6dde9,#3a4766);box-shadow:none;cursor:default}
+.shake{animation:shk .4s}
+@keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#qNote.shake{color:var(--pink);font-weight:700}
+.next.off{background:light-dark(#d6dde9,#3a4766);box-shadow:none;cursor:default}
 </style>
 <main id="quiz" class="quiz hide">
   <div class="qhead"><span class="ptag" id="pTag">Part <span id="pNo"></span> · <span id="pName"></span></span><span class="qcount" id="qNo"></span></div>
@@ -179,7 +182,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-o
   </div>
   <div class="stage hide" id="stage"></div>
   <div class="opts" id="opts"></div>
-  <button class="next" id="nextBtn" disabled>다음</button>
+  <button class="next off" id="nextBtn">다음</button>
   <p class="note" id="qNote" style="text-align:center">소리는 두 번 나와요. 잘 들어 보세요.</p>
 </main>
 
@@ -419,11 +422,11 @@ function render(){
   st.classList.toggle('hide',!st.innerHTML);
   const long=q.o.some(o=>o.length>6);
   $('opts').innerHTML=q.o.map((o,i)=>`<button class="opt en${long?' long':''}" data-i="${i}" aria-pressed="${ans[cur]===i}">${esc(o)}</button>`).join('');
-  $('nextBtn').disabled=ans[cur]===null;
+  $('nextBtn').classList.toggle('off',ans[cur]===null);
   $('nextBtn').textContent=cur===Q.length-1?'제출하기':'다음';
 }
 $('opts').onclick=e=>{const b=e.target.closest('.opt');if(!b)return;ans[cur]=+b.dataset.i;
-  for(const x of $('opts').children)x.setAttribute('aria-pressed',x===b);$('nextBtn').disabled=false};
+  for(const x of $('opts').children)x.setAttribute('aria-pressed',x===b);$('nextBtn').classList.remove('off');$('qNote').classList.remove('hide');$('qNote').textContent=Q[cur].say?'소리는 두 번 나와요. 잘 들어 보세요.':''};
 $('playBtn').onclick=()=>{if(played)return;played=true;$('playBtn').disabled=true;
   const qi=cur,txt=Q[cur].say,fill=$('trackFill'),ps=$('pState');
   const fail=()=>{if(cur!==qi)return;played=false;$('playBtn').disabled=false;ps.textContent='다시 눌러요'};
@@ -432,7 +435,7 @@ $('playBtn').onclick=()=>{if(played)return;played=true;$('playBtn').disabled=tru
     if(cur!==qi)return;fill.style.width='50%';ps.textContent='한 번 더';
     setTimeout(()=>{if(cur!==qi)return;ps.textContent='2번째';
       speak(txt,f=>{if(cur===qi)fill.style.width=(50+f*50)+'%'},()=>{if(cur!==qi)return;fill.style.width='100%';ps.textContent='재생 완료'},fail)},900)},fail)};
-$('nextBtn').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}if(cur<Q.length-1){cur++;render()}else finish()};
+$('nextBtn').onclick=()=>{if($('nextBtn').classList.contains('off')){const n=$('qNote');n.classList.remove('hide');n.textContent='먼저 정답을 하나 골라 주세요!';n.classList.remove('shake');void n.offsetWidth;n.classList.add('shake');$('opts').classList.remove('shake');void $('opts').offsetWidth;$('opts').classList.add('shake');return}try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}if(cur<Q.length-1){cur++;render()}else finish()};
 
 function finish(){clearInterval(timer);try{speechSynthesis.cancel()}catch(e){}try{tts&&tts.stop()}catch(e){}
   const per=PARTS.map(()=>0);
